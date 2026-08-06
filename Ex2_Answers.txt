@@ -1,0 +1,135 @@
+================================================================================
+SE4050 - DEEP LEARNING | LAB EXERCISE 2
+Exercise 2 - Answers to the questions on hidden layer size
+Notebook: Ex2_NN_sample.ipynb
+================================================================================
+
+The questions asked in the lab sheet were:
+
+  1. What happens when the number of hidden nodes increase?
+  2. Can you explain the pattern of the accuracy when the hidden nodes increase?
+
+--------------------------------------------------------------------------------
+MEASUREMENTS THESE ANSWERS ARE BASED ON
+--------------------------------------------------------------------------------
+
+Output of the lab-sheet code cell (nn_model trained for 5000 iterations on all
+400 examples of the planar "flower" dataset):
+
+    Accuracy for  1 hidden units: 67.5  %
+    Accuracy for  2 hidden units: 67.25 %
+    Accuracy for  3 hidden units: 90.75 %
+    Accuracy for  4 hidden units: 90.5  %
+    Accuracy for  5 hidden units: 91.25 %
+    Accuracy for 20 hidden units: 90.0  %
+    Accuracy for 50 hidden units: 90.75 %
+
+The same sweep with the training cost recorded, and repeated on a 70/30
+train/test split so that generalisation can be judged as well:
+
+    n_h   train acc   train cost   |   held-out test acc   train-test gap
+    ---------------------------------------------------------------------
+      1     67.50 %      0.6328    |        55.00 %          15.71 pp
+      2     67.25 %      0.5754    |        55.83 %          14.52 pp
+      3     90.75 %      0.2591    |        80.83 %          12.02 pp
+      4     90.50 %      0.2226    |        80.83 %          12.38 pp
+      5     91.25 %      0.2507    |        81.67 %          10.83 pp
+     10        -            -      |        82.50 %          10.71 pp   <-- best
+     20     90.00 %      0.1714    |        80.83 %          12.38 pp
+     50     90.75 %      0.1735    |        81.67 %          11.55 pp
+
+--------------------------------------------------------------------------------
+QUESTION 1 - WHAT HAPPENS WHEN THE NUMBER OF HIDDEN NODES INCREASE?
+--------------------------------------------------------------------------------
+
+Accuracy does NOT keep increasing with the number of hidden nodes. Three
+distinct regimes appear.
+
+(i) 1-2 hidden units - severe underfitting
+    Accuracy is stuck around 67 %, barely above the 50 % of random guessing on
+    this balanced dataset. The decision-boundary plots show a single, almost
+    straight cut through the flower: with one or two tanh units the network can
+    only bend the input space once or twice, which is nowhere near enough for a
+    four-petal shape. The training cost stays high (0.63 and 0.58) because the
+    model simply CANNOT represent the target function. This is a high-bias
+    model.
+
+(ii) 3-5 hidden units - a sharp jump, and the best results
+    Adding the third unit lifts accuracy from 67.25 % to 90.75 % in a single
+    step. That is the largest improvement anywhere in the sweep. The learned
+    boundary now curves around the petals instead of cutting across them.
+    n_h = 5 gives the best training accuracy (91.25 %) and n_h = 10 the best
+    held-out accuracy (82.50 %). This is the sweet spot - just enough capacity
+    to represent the flower, not enough to memorise the noise.
+
+(iii) 20-50 hidden units - plateau, and the first signs of overfitting
+    Accuracy stops improving and even dips slightly (90.00 % at n_h = 20,
+    90.75 % at n_h = 50), WHILE the training cost keeps falling (0.2507 at
+    n_h = 5 down to 0.1714 at n_h = 20). Lower cost with no better accuracy is
+    the signature of overfitting: the extra units are being used to fit
+    individual noisy points rather than the underlying shape. The
+    decision-boundary plots confirm this - thin, irregular pockets appear
+    around single data points. The held-out column makes it explicit: test
+    accuracy at 20 or 50 units is no better than at 5 or 10 units, and the
+    train-test gap stops shrinking. The larger models are also noticeably
+    slower to train.
+
+--------------------------------------------------------------------------------
+QUESTION 2 - CAN YOU EXPLAIN THE PATTERN OF THE ACCURACY?
+--------------------------------------------------------------------------------
+
+The pattern - a steep rise, then a plateau, then a slight decline - is the
+classic BIAS-VARIANCE TRADE-OFF driven by model capacity.
+
+1. Capacity is what the first jump buys.
+   The number of hidden units decides how many non-linear "folds" the network
+   can put into the input space: each tanh unit contributes one curved dividing
+   surface and the output layer combines them. The flower needs several such
+   folds to separate the interleaved petals.
+     - n_h = 1, 2  -> not enough folds -> underfitting (high bias) -> ~67 %
+     - n_h = 3     -> the minimum needed to outline the petals -> jumps to ~91 %
+
+2. The plateau appears because capacity stops being the bottleneck.
+   Once the model can already represent the flower, adding units removes no
+   further bias. The errors that remain are the genuinely ambiguous points
+   where the petals overlap and the two classes are mixed together; no number
+   of extra hidden units can classify those correctly. So the accuracy curve
+   flattens out at about 90-91 %.
+
+3. The slight decline comes from variance.
+   Beyond the plateau, the extra parameters cannot be constrained by only 400
+   training points, so the optimiser uses them to fit sampling noise. The
+   training cost keeps going down while accuracy does not improve, and on
+   unseen data the accuracy actually gets slightly worse. This is overfitting
+   (high variance).
+
+4. Why the curve is not perfectly smooth.
+   n_h = 20 scoring 90.00 %, slightly below the 90.50 % of n_h = 4, is not a
+   real effect of the hidden layer size. Accuracy is measured on only 400
+   points, so a single point is worth 0.25 %. In addition nn_model uses a fixed
+   seed and plain full-batch gradient descent for 5000 iterations: bigger
+   networks have a rougher loss surface and need more iterations to converge,
+   so they can settle in a slightly different local optimum. These +/- 1 %
+   wobbles are optimisation and sampling noise.
+
+5. A methodological point.
+   The accuracy printed by the lab-sheet code is measured on the TRAINING set,
+   and training accuracy can only stay flat or improve as capacity grows - so
+   it is the wrong quantity for choosing n_h. The 70/30 split shows what really
+   matters: held-out accuracy peaks around n_h = 5-10 and then stops improving,
+   with a persistent generalisation gap of roughly 11 percentage points.
+
+--------------------------------------------------------------------------------
+CONCLUSION
+--------------------------------------------------------------------------------
+
+Increasing the number of hidden nodes helps only up to the point where the
+model has enough capacity to represent the data. For this flower dataset that
+point is around 5-10 hidden units. Below it the model underfits badly (~67 %).
+Above it the extra capacity brings no accuracy gain, pushes the training cost
+down while held-out accuracy stays flat or dips (overfitting), and makes
+training slower. The correct way to handle this is to choose n_h on a
+validation set, or to keep a larger network and restrain it with
+regularization - which is exactly what Exercise 3 does with L1 and L2.
+
+================================================================================
